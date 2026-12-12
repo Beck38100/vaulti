@@ -42,6 +42,7 @@ class VaultRepository {
   static const _vaultKey = 'vault_data';
   static const _legacyVaultKey = 'vault_passwords';
   static const _userNameKey = 'user_name';
+  static const _onboardingDoneKey = 'onboarding_done';
   static const _autoLockKey = 'auto_lock_seconds';
   static const _screenProtectionKey = 'screen_protection';
   static const _backupKeyKey = 'backup_key';
@@ -98,6 +99,21 @@ class VaultRepository {
 
   Future<void> saveUserName(String name) {
     return _storage.write(key: _userNameKey, value: name.trim());
+  }
+
+  /// Indique si la présentation initiale (version gratuite + prénom facultatif)
+  /// a déjà été proposée. En cas d'erreur du stockage, renvoie vrai pour ne pas
+  /// relancer la présentation à tort.
+  Future<bool> readOnboardingDone() async {
+    try {
+      return (await _storage.read(key: _onboardingDoneKey)) == 'on';
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> saveOnboardingDone() {
+    return _storage.write(key: _onboardingDoneKey, value: 'on');
   }
 
   /// Délai avant verrouillage automatique. Voir [AutoLockDelay].

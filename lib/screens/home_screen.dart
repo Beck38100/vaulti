@@ -114,6 +114,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _openVault() async {
     await _loadVault();
     await _loadBackupKey();
+    await _runFirstLaunchIfNeeded();
   }
 
   @override
@@ -185,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Sur un appareil neuf, Android a pu restaurer le fichier chiffré avant que
   /// l'application ne s'ouvre : on propose alors de récupérer le coffre.
   Future<void> _offerRestoreIfAvailable() async {
-    final envelope = await _backup.readEnvelope();
+    final envelope = await _readLocalBackup();
     if (envelope == null || !mounted) return;
     if (_entries.isNotEmpty || _folders.isNotEmpty) return; // coffre déjà rempli
 
@@ -450,19 +451,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       name = await _repository.readUserName();
     } catch (_) {
+      return; // magasin de clés en erreur : ne pas bloquer l'ouverture
+    }
+    if (!mounted || name == null) return;
+    setState(() => _userName = name);
+  }
+
+  /// Premier lancement : présente la version gratuite puis propose le prénom
+  /// (facultatif), seulement une fois le coffre ouvert pour ne pas empiler
+  /// plusieurs dialogues sur la restauration ou la récupération.
+  Future<void> _runFirstLaunchIfNeeded() async {
+    if (!mounted || _vaultUnreadable) return;
+    final String? name;
+    try {
+      name = await _repository.readUserName();
+    } catch (_) {
       return; // magasin de clés en erreur : ni présentation ni demande de prénom à tort
     }
+    if (!mounted || name != null) return;
+    if (await _repository.readOnboardingDone()) return;
     if (!mounted) return;
-    if (name != null) {
-      setState(() => _userName = name);
-      return;
-    }
-    // Premier lancement : la version gratuite se présente juste après le
-    // déverrouillage, avant de demander le prénom.
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted || _vaultUnreadable) return;
       await showFreeTierIntro(context);
-      if (mounted) _askUserName(firstLaunch: true);
+      if (!mounted) return;
+      await _askUserName(firstLaunch: true);
+      try {
+        await _repository.saveOnboardingDone();
+      } catch (_) {
+        // Silencieux : ne pas bloquer l'utilisateur si l'écriture du drapeau échoue.
+      }
     });
   }
 
@@ -524,7 +543,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final name = await askUserName(
       context,
       initialValue: firstLaunch ? null : _userName,
-      dismissible: !firstLaunch,
+      firstLaunch: firstLaunch,
     );
     if (name == null || !mounted) return;
     await _repository.saveUserName(name);

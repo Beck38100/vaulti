@@ -3,68 +3,67 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'form_shell.dart';
 
-/// Demande le prénom de l'utilisateur.
-/// Quand [dismissible] est faux, la fenêtre ne peut pas être fermée sans réponse
-/// (premier lancement de l'application).
+/// Demande le prénom de l'utilisateur (toujours facultatif, y compris au premier
+/// lancement, conformément à la politique de confidentialité).
 Future<String?> askUserName(
   BuildContext context, {
   String? initialValue,
-  bool dismissible = true,
+  bool firstLaunch = false,
 }) {
   final controller = TextEditingController(text: initialValue ?? '');
   String? error;
 
   return showDialog<String>(
     context: context,
-    barrierDismissible: dismissible,
+    barrierDismissible: true,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setDialogState) {
         void submit() {
           final name = controller.text.trim();
           if (name.isEmpty) {
-            setDialogState(() => error = 'Indique ton prénom pour continuer.');
+            if (firstLaunch) {
+              closeDialog(ctx);
+              return;
+            }
+            setDialogState(() => error = 'Indique ton prénom ou appuie sur Annuler.');
             return;
           }
           closeDialog(ctx, name);
         }
 
-        return PopScope(
-          canPop: dismissible,
-          child: AlertDialog(
-            backgroundColor: AppColors.shell,
-            shape: dialogShape,
-            title: Text(initialValue == null ? 'Bienvenue' : 'Ton prénom'),
-            content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(initialValue == null ? 'Comment tu t’appelles ?' : 'Ce prénom s’affiche sur l’accueil.'),
-              const SizedBox(height: 14),
-              TextField(
-                controller: controller,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: fieldDecoration('Ton prénom').copyWith(errorText: error),
-                onChanged: (_) {
-                  if (error != null) setDialogState(() => error = null);
-                },
-                onSubmitted: (_) => submit(),
+        return AlertDialog(
+          backgroundColor: AppColors.shell,
+          shape: dialogShape,
+          title: Text(firstLaunch ? 'Bienvenue' : 'Ton prénom'),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(firstLaunch ? 'Comment tu t’appelles ? (facultatif)' : 'Ce prénom s’affiche sur l’accueil.'),
+            const SizedBox(height: 14),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: fieldDecoration('Ton prénom').copyWith(errorText: error),
+              onChanged: (_) {
+                if (error != null) setDialogState(() => error = null);
+              },
+              onSubmitted: (_) => submit(),
+            ),
+          ]),
+          actions: [
+            TextButton(
+              onPressed: () => closeDialog(ctx),
+              child: Text(firstLaunch ? 'Passer' : 'Annuler', style: TextStyle(color: Colors.grey.shade400)),
+            ),
+            FilledButton(
+              onPressed: submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.signature,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               ),
-            ]),
-            actions: [
-              if (dismissible)
-                TextButton(
-                  onPressed: () => closeDialog(ctx),
-                  child: Text('Annuler', style: TextStyle(color: Colors.grey.shade400)),
-                ),
-              FilledButton(
-                onPressed: submit,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.signature,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                child: Text(initialValue == null ? 'Continuer' : 'Enregistrer'),
-              ),
-            ],
-          ),
+              child: Text(firstLaunch ? 'Continuer' : 'Enregistrer'),
+            ),
+          ],
         );
       },
     ),
