@@ -12,18 +12,24 @@ import '../vault_session.dart';
 const _feedbackFormUrl =
     'https://docs.google.com/forms/d/e/1FAIpQLSfiu4KGpa3-G1V_9z4MwnwxMzWbNwSZ1NOT7K8eqciV5NXgxQ/viewform';
 
+/// Politique de confidentialité publiée (GitHub Pages), ouverte dans le navigateur.
+const _privacyPolicyUrl = 'https://beck38100.github.io/vaulti/vaulti/';
+
 /// Réglages de l'application : profil et protection du coffre.
 class SettingsTab extends StatelessWidget {
-  const SettingsTab({super.key, required this.session});
+  const SettingsTab({super.key, required this.session, this.openExternalUrl});
 
   final VaultSession session;
+  final Future<bool> Function(Uri uri)? openExternalUrl;
 
-  Future<void> _openFeedbackForm(BuildContext context) async {
-    final opened = await launchUrl(Uri.parse(_feedbackFormUrl), mode: LaunchMode.externalApplication);
+  Future<void> _openUrl(BuildContext context, String url, String failureMessage) async {
+    final uri = Uri.parse(url);
+    final opener = openExternalUrl ?? (u) => launchUrl(u, mode: LaunchMode.externalApplication);
+    final opened = await opener(uri);
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(appSnackBar('Impossible d’ouvrir le formulaire.', isWarning: true));
+        ..showSnackBar(appSnackBar(failureMessage, isWarning: true));
     }
   }
 
@@ -136,7 +142,14 @@ class SettingsTab extends StatelessWidget {
             title: const Text('Donner mon avis'),
             subtitle: const Text('Un formulaire rapide, deux minutes'),
             trailing: const Icon(Icons.open_in_new, size: 18),
-            onTap: () => _openFeedbackForm(context),
+            onTap: () => _openUrl(context, _feedbackFormUrl, 'Impossible d’ouvrir le formulaire.'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.signature),
+            title: const Text('Politique de confidentialité'),
+            subtitle: const Text('Consulter la politique en ligne'),
+            trailing: const Icon(Icons.open_in_new, size: 18),
+            onTap: () => _openUrl(context, _privacyPolicyUrl, 'Impossible d’ouvrir la politique de confidentialité.'),
           ),
         ]),
         const SizedBox(height: 22),
