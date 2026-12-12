@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 
 /// Copie d'un mot de passe dans le presse-papiers, côté Android.
 ///
@@ -34,21 +37,90 @@ class SecureClipboard {
 
   /// Vide le presse-papiers s'il contient encore une copie faite par Vaulti.
   ///
-  /// Renvoie faux si l'utilisateur a copié autre chose entre-temps : son
-  /// contenu à lui ne doit pas être effacé. Le côté natif reconnaît ses propres
-  /// copies à leur libellé, sans lire le contenu : relire le presse-papiers
-  /// d'une autre application déclencherait une notification système inutile.
+  /// Renvoie faux si l'utilisateur a copié autre chose entre-temps (ou si le
+  /// canal natif Android échoue) : son contenu à lui ne doit jamais être effacé.
+  /// Le côté natif reconnaît ses propres copies à leur libellé, sans lire le
+  /// contenu : relire le presse-papiers d'une autre application déclencherait
+  /// une notification système inutile.
   Future<bool> clearIfOurs() async {
     if (_isAndroid) {
       try {
         return await _channel.invokeMethod<bool>('clearIfOurs') ?? false;
       } on PlatformException {
-        // Voir ci-dessous : on tente quand même la voie Flutter.
+        return false;
       } on MissingPluginException {
-        // Idem.
+        return false;
       }
     }
     await Clipboard.setData(const ClipboardData(text: ''));
     return true;
+  }
+}
+
+/// Planifie l'effacement différé (45 s) d'un mot de passe copié, indépendamment
+/// du cycle de vie de l'écran principal.
+///
+/// Deux garanties :
+/// - verrouiller le coffre avant les 45 s n'annule pas l'effacement ;
+/// - si l'échéance tombe pendant que Vaulti est en arrière-plan (où Android 10+
+///   refuse l'accès au presse-papiers), l'échéance est conservée pour réessayer
+///   dès le retour au premier plan (y compris sur l'écran verrouillé).
+class ClipboardWiper {
+  ClipboardWiper({
+    this.clipboard = const SecureClipboard(),
+    this.delay = defaultDelay,
+  });
+
+  static const defaultDelay = Duration(seconds: 45);
+
+  /// Instance partagée par l'application (survit au remplacement de HomeScreen).
+  static final instance = ClipboardWiper();
+
+  final SecureClipboard clipboard;
+  final Duration delay;
+
+  Timer? _timer;
+  DateTime? _dueAt;
+  bool _expired = false;
+
+  bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  Future<void> copyAndSchedule(String text) async {
+    await clipboard.copy(text);
+    _timer?.cancel();
+    _expired = false;
+    _dueAt = DateTime.now().add(delay);
+    _timer = Timer(delay, () {
+      _expired = true;
+      wipeIfDue();
+    });
+  }
+
+  /// Vide le presse-papiers si le délai de 45 s est écoulé.
+  Future<bool> wipeIfDue() async {
+    final dueAt = _dueAt;
+    if (dueAt == null) return false;
+    if (!_expired && DateTime.now().isBefore(dueAt)) return false;
+
+    final foreground = _isForeground;
+    final cleared = await clipboard.clearIfOurs();
+    if (cleared || foreground) {
+      _timer?.cancel();
+      _timer = null;
+      _dueAt = null;
+      _expired = false;
+    }
+    return cleared;
+  }
+
+  /// Annule tout effacement en attente (utile entre deux tests).
+  void reset() {
+    _timer?.cancel();
+    _timer = null;
+    _dueAt = null;
+    _expired = false;
   }
 }

@@ -41,7 +41,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _repository = const VaultRepository();
   final _auth = AuthService();
   final _screenSecurity = const ScreenSecurity();
-  final _clipboard = const SecureClipboard();
   final _backup = const BackupService();
   final _purchases = PurchaseService();
   final _vaultSearchController = TextEditingController();
@@ -84,17 +83,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _authInProgress = 0;
 
   Timer? _revealTimer;
-  Timer? _clipboardTimer;
-
-  /// Échéance d'effacement du dernier mot de passe copié.
-  DateTime? _clipboardDueAt;
 
   /// Un mot de passe révélé est remasqué au bout de ce délai.
   static const _revealDuration = Duration(seconds: 30);
-
-  /// Le presse-papiers est vidé après ce délai, pour qu'un mot de passe copié
-  /// ne reste pas lisible par les autres applications.
-  static const _clipboardDuration = Duration(seconds: 45);
 
   @override
   void initState() {
@@ -121,7 +112,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _revealTimer?.cancel();
-    _clipboardTimer?.cancel();
     _purchases.dispose();
     _vaultSearchController.dispose();
     super.dispose();
@@ -155,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _leftAt = DateTime.now();
       _hideRevealed();
     } else if (state == AppLifecycleState.resumed) {
-      _wipeClipboardIfDue();
+      ClipboardWiper.instance.wipeIfDue();
       final leftAt = _leftAt;
       _leftAt = null;
       if (leftAt == null || !_autoLockDelay.isEnabled) return;
@@ -628,34 +618,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (result.message != null) _showMessage(result.message!, isWarning: true);
       return;
     }
-    await _clipboard.copy(entry.password);
+    await ClipboardWiper.instance.copyAndSchedule(entry.password);
     if (!mounted) return;
     HapticFeedback.lightImpact();
-    _scheduleClipboardWipe();
     _showMessage('Copié — le presse-papiers sera vidé dans 45 secondes.');
-  }
-
-  /// Vide le presse-papiers après un délai, sauf si l'utilisateur a copié
-  /// autre chose entre-temps : on ne veut pas effacer son contenu à lui.
-  void _scheduleClipboardWipe() {
-    _clipboardTimer?.cancel();
-    _clipboardDueAt = DateTime.now().add(_clipboardDuration);
-    _clipboardTimer = Timer(_clipboardDuration, _wipeClipboard);
-  }
-
-  /// Android interdit à une application en arrière-plan de toucher au
-  /// presse-papiers : si le délai expire pendant que l'utilisateur est ailleurs
-  /// (le cas normal, il va coller son mot de passe), l'effacement échoue
-  /// silencieusement. On réessaie donc au retour dans l'application.
-  void _wipeClipboardIfDue() {
-    final dueAt = _clipboardDueAt;
-    if (dueAt != null && DateTime.now().isAfter(dueAt)) _wipeClipboard();
-  }
-
-  Future<void> _wipeClipboard() async {
-    if (_clipboardDueAt == null) return;
-    await _clipboard.clearIfOurs();
-    _clipboardDueAt = null;
   }
 
   Future<void> _createEntry(AddChoice choice) async {
