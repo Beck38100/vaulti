@@ -1,6 +1,6 @@
 # Politique de confidentialité — Vaulti
 
-**Dernière mise à jour : 16 novembre 2026**
+**Dernière mise à jour : 13 décembre 2026**
 
 Vaulti est un gestionnaire de mots de passe qui fonctionne entièrement sur votre
 téléphone. Cette politique explique quelles données l'application manipule, où
@@ -99,8 +99,9 @@ développement tiers de mesure d'audience, de publicité ou de suivi. Elle
 utilise la bibliothèque Google Play Facturation, fournie par Google (voir
 section 7).
 
-Le bouton « Donner mon avis » des réglages est le seul lien vers l'extérieur :
-il ouvre, dans votre navigateur, un formulaire Google Forms externe où vous
+Les réglages proposent deux liens vers l'extérieur, ouverts dans votre
+navigateur : le lien « Politique de confidentialité » (vers cette page) et le
+bouton « Donner mon avis », qui ouvre un formulaire Google Forms externe où vous
 pouvez laisser un retour, entièrement facultatif. Vaulti n'y transmet rien
 automatiquement et ne reçoit aucune réponse : ce que vous choisissez d'y écrire
 relève de la politique de confidentialité de Google.
@@ -144,7 +145,9 @@ presse-papiers contient encore sa propre copie : ce que vous auriez copié
 entre-temps n'est jamais effacé, et l'application ne relit pas le contenu placé
 là par d'autres. Selon la version d'Android, d'autres applications peuvent
 techniquement lire le presse-papiers pendant ce court intervalle : c'est un
-comportement du système, indépendant de Vaulti.
+comportement du système, indépendant de Vaulti. Si l'application est arrêtée de
+force avant 45 secondes, le mot de passe copié peut rester dans le
+presse-papiers jusqu'à son effacement par le téléphone ou par une autre copie.
 
 ## 9. Suppression de vos données
 

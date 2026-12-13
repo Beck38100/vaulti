@@ -72,4 +72,22 @@ void main() {
 
     expect(find.text('Hello Camille'), findsOneWidget);
   });
+
+  testWidgets('un utilisateur déjà installé sans drapeau onboarding_done garde son prénom et son coffre sans intro',
+      (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'user_name': 'Alice',
+      'vault_data': '{"folders":[],"entries":[{"id":"1","type":"password","title":"Banque","user":"alice","pass":"x"}]}',
+    });
+
+    await pumpHome(tester);
+
+    expect(find.text('Version gratuite'), findsNothing);
+    expect(find.text('Bienvenue'), findsNothing);
+    expect(find.text('Hello Alice'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Mots de passe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Banque'), findsOneWidget);
+  });
 }

@@ -25,7 +25,12 @@ class SettingsTab extends StatelessWidget {
   Future<void> _openUrl(BuildContext context, String url, String failureMessage) async {
     final uri = Uri.parse(url);
     final opener = openExternalUrl ?? (u) => launchUrl(u, mode: LaunchMode.externalApplication);
-    final opened = await opener(uri);
+    bool opened;
+    try {
+      opened = await opener(uri);
+    } catch (_) {
+      opened = false;
+    }
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
