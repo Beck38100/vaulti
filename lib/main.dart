@@ -23,10 +23,12 @@ class _VaultiAppState extends State<VaultiApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SecureClipboard.setOnWindowFocusGained(ClipboardWiper.instance.wipeIfDue);
   }
 
   @override
   void dispose() {
+    SecureClipboard.setOnWindowFocusGained(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

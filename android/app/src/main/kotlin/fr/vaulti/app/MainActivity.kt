@@ -16,6 +16,8 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
 
+    private var clipboardChannel: MethodChannel? = null
+
     private companion object {
         const val SCREEN_CHANNEL = "vaulti/screen_security"
         const val CLIPBOARD_CHANNEL = "vaulti/secure_clipboard"
@@ -49,17 +51,19 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CLIPBOARD_CHANNEL)
-            .setMethodCallHandler { call, result ->
+        clipboardChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CLIPBOARD_CHANNEL).apply {
+            setMethodCallHandler { call, result ->
                 when (call.method) {
                     "copy" -> {
                         copySensitive(call.argument<String>("text").orEmpty())
                         result.success(null)
                     }
                     "clearIfOurs" -> result.success(clearOwnClip())
+                    "hasWindowFocus" -> result.success(hasWindowFocus())
                     else -> result.notImplemented()
                 }
             }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SETTINGS_CHANNEL)
             .setMethodCallHandler { call, result ->
@@ -71,6 +75,19 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /**
+     * Sur Android 10+, l'accès au presse-papiers exige le focus de la fenêtre
+     * (souvent absent au moment d'onResume, par exemple quand la fenêtre
+     * biométrique est ouverte sur l'écran de verrouillage). On prévient donc
+     * Flutter dès que la fenêtre récupère effectivement le focus.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            clipboardChannel?.invokeMethod("onWindowFocusGained", null)
+        }
     }
 
     /**

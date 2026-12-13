@@ -145,7 +145,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _leftAt = DateTime.now();
       _hideRevealed();
     } else if (state == AppLifecycleState.resumed) {
-      ClipboardWiper.instance.wipeIfDue();
       final leftAt = _leftAt;
       _leftAt = null;
       if (leftAt == null || !_autoLockDelay.isEnabled) return;

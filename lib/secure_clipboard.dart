@@ -55,16 +55,44 @@ class SecureClipboard {
     await Clipboard.setData(const ClipboardData(text: ''));
     return true;
   }
+
+  /// Indique si la fenêtre Android détient actuellement le focus (requis
+  /// depuis Android 10 pour accéder au presse-papiers).
+  Future<bool> hasWindowFocus() async {
+    if (_isAndroid) {
+      try {
+        return await _channel.invokeMethod<bool>('hasWindowFocus') ?? true;
+      } on PlatformException {
+        return true;
+      } on MissingPluginException {
+        return true;
+      }
+    }
+    return true;
+  }
+
+  /// Écoute la notification native de retour du focus sur la fenêtre Android.
+  static void setOnWindowFocusGained(VoidCallback? callback) {
+    if (callback == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onWindowFocusGained') callback();
+    });
+  }
 }
 
 /// Planifie l'effacement différé (45 s) d'un mot de passe copié, indépendamment
 /// du cycle de vie de l'écran principal.
 ///
-/// Deux garanties :
+/// Trois garanties :
 /// - verrouiller le coffre avant les 45 s n'annule pas l'effacement ;
-/// - si l'échéance tombe pendant que Vaulti est en arrière-plan (où Android 10+
-///   refuse l'accès au presse-papiers), l'échéance est conservée pour réessayer
-///   dès le retour au premier plan (y compris sur l'écran verrouillé).
+/// - un compteur de génération empêche un effacement en cours d'annuler le
+///   délai d'une nouvelle copie plus récente ;
+/// - si l'échéance tombe hors premier plan ou sans focus fenêtre (Android 10+,
+///   par exemple pendant la fenêtre biométrique), l'échéance est conservée pour
+///   réessayer dès que la fenêtre récupère le focus.
 class ClipboardWiper {
   ClipboardWiper({
     this.clipboard = const SecureClipboard(),
@@ -82,6 +110,7 @@ class ClipboardWiper {
   Timer? _timer;
   DateTime? _dueAt;
   bool _expired = false;
+  int _generation = 0;
 
   bool get _isForeground {
     final state = WidgetsBinding.instance.lifecycleState;
@@ -89,11 +118,16 @@ class ClipboardWiper {
   }
 
   Future<void> copyAndSchedule(String text) async {
-    await clipboard.copy(text);
+    final gen = ++_generation;
     _timer?.cancel();
+    _timer = null;
     _expired = false;
+    await clipboard.copy(text);
+    if (gen != _generation) return;
+
     _dueAt = DateTime.now().add(delay);
     _timer = Timer(delay, () {
+      if (gen != _generation) return;
       _expired = true;
       wipeIfDue();
     });
@@ -101,13 +135,18 @@ class ClipboardWiper {
 
   /// Vide le presse-papiers si le délai de 45 s est écoulé.
   Future<bool> wipeIfDue() async {
+    final gen = _generation;
     final dueAt = _dueAt;
     if (dueAt == null) return false;
     if (!_expired && DateTime.now().isBefore(dueAt)) return false;
 
-    final foreground = _isForeground;
+    final hasFocus = _isForeground && await clipboard.hasWindowFocus();
+    if (gen != _generation) return false;
+
     final cleared = await clipboard.clearIfOurs();
-    if (cleared || foreground) {
+    if (gen != _generation) return false;
+
+    if (cleared || hasFocus) {
       _timer?.cancel();
       _timer = null;
       _dueAt = null;
@@ -118,6 +157,7 @@ class ClipboardWiper {
 
   /// Annule tout effacement en attente (utile entre deux tests).
   void reset() {
+    _generation++;
     _timer?.cancel();
     _timer = null;
     _dueAt = null;
