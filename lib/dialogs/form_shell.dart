@@ -12,18 +12,6 @@ void closeDialog<T>(BuildContext context, [T? result]) {
   Navigator.pop(context, result);
 }
 
-/// Libère des contrôleurs de texte une fois la fermeture du dialogue
-/// retombée, plutôt qu'immédiatement : les disposer pendant que son
-/// animation de sortie tient encore le champ de texte fait planter le
-/// framework.
-void disposeAfterFrame(Iterable<TextEditingController> controllers) {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    for (final controller in controllers) {
-      controller.dispose();
-    }
-  });
-}
-
 /// Enveloppe commune aux fenêtres de création et de modification.
 ///
 /// Chaque fenêtre porte la couleur de son type et une icône en médaillon, pour

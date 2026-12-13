@@ -10,64 +10,89 @@ Future<String?> askUserName(
   String? initialValue,
   bool firstLaunch = false,
 }) {
-  final controller = TextEditingController(text: initialValue ?? '');
-  String? error;
-
   return showDialog<String>(
     context: context,
     barrierDismissible: true,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) {
-        void submit() {
-          final name = controller.text.trim();
-          if (name.isEmpty) {
-            if (firstLaunch) {
-              closeDialog(ctx);
-              return;
-            }
-            setDialogState(() => error = 'Indique ton prénom ou appuie sur Annuler.');
-            return;
-          }
-          closeDialog(ctx, name);
-        }
+    builder: (_) => _UserNameDialog(initialValue: initialValue, firstLaunch: firstLaunch),
+  );
+}
 
-        return AlertDialog(
-          backgroundColor: AppColors.shell,
-          shape: dialogShape,
-          title: Text(firstLaunch ? 'Bienvenue' : 'Ton prénom'),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(firstLaunch ? 'Comment tu t’appelles ? (facultatif)' : 'Ce prénom s’affiche sur l’accueil.'),
-            const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.words,
-              decoration: fieldDecoration('Ton prénom').copyWith(errorText: error),
-              onChanged: (_) {
-                if (error != null) setDialogState(() => error = null);
-              },
-              onSubmitted: (_) => submit(),
-            ),
-          ]),
-          actions: [
-            TextButton(
-              onPressed: () => closeDialog(ctx),
-              child: Text(firstLaunch ? 'Passer' : 'Annuler', style: TextStyle(color: Colors.grey.shade400)),
-            ),
-            FilledButton(
-              onPressed: submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.signature,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-              child: Text(firstLaunch ? 'Continuer' : 'Enregistrer'),
-            ),
-          ],
-        );
-      },
-    ),
-  ).whenComplete(() => disposeAfterFrame([controller]));
+class _UserNameDialog extends StatefulWidget {
+  const _UserNameDialog({this.initialValue, required this.firstLaunch});
+
+  final String? initialValue;
+  final bool firstLaunch;
+
+  @override
+  State<_UserNameDialog> createState() => _UserNameDialogState();
+}
+
+class _UserNameDialogState extends State<_UserNameDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      if (widget.firstLaunch) {
+        closeDialog(context);
+        return;
+      }
+      setState(() => _error = 'Indique ton prénom ou appuie sur Annuler.');
+      return;
+    }
+    closeDialog(context, name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.shell,
+      shape: dialogShape,
+      title: Text(widget.firstLaunch ? 'Bienvenue' : 'Ton prénom'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.firstLaunch ? 'Comment tu t’appelles ? (facultatif)' : 'Ce prénom s’affiche sur l’accueil.'),
+        const SizedBox(height: 14),
+        TextField(
+          controller: _controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: fieldDecoration('Ton prénom').copyWith(errorText: _error),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _submit(),
+        ),
+      ]),
+      actions: [
+        TextButton(
+          onPressed: () => closeDialog(context),
+          child: Text(widget.firstLaunch ? 'Passer' : 'Annuler', style: TextStyle(color: Colors.grey.shade400)),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.signature,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          child: Text(widget.firstLaunch ? 'Continuer' : 'Enregistrer'),
+        ),
+      ],
+    );
+  }
 }
 
 /// Ce que l'utilisateur décide quand le coffre enregistré est illisible.

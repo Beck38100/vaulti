@@ -856,6 +856,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void _lock() {
     _revealTimer?.cancel();
     _revealedIds.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LockScreen()),
       (_) => false,

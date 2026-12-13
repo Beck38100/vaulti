@@ -56,99 +56,146 @@ Future<EntryDraft?> showPasswordForm(
   required String Function(String? folderId) folderPathOf,
   required Future<String?> Function() chooseFolder,
 }) {
-  var folderId = initialFolderId;
-  final titleCtrl = TextEditingController(text: existing?.title ?? '');
-  final userCtrl = TextEditingController(text: existing?.identifier ?? '');
-  final passCtrl = TextEditingController(text: existing?.password ?? '');
-  final commentCtrl = TextEditingController(text: existing?.comment ?? '');
-  var showPassword = false;
-  String? titleError;
-  String? passwordError;
-
   return showDialog<EntryDraft>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => VaultFormDialog(
-        icon: Icons.key_outlined,
-        accent: AppColors.password,
-        title: existing == null ? 'Nouvelle fiche' : 'Modifier la fiche',
-        submitLabel: 'Enregistrer',
-        onSubmit: () {
-          final title = titleCtrl.text.trim();
-          // Chaque champ manquant est signalé à sa place, plutôt que de laisser
-          // le bouton sans effet.
-          setDialogState(() {
-            titleError = title.isEmpty ? 'Donne un nom à cette fiche.' : null;
-            passwordError = passCtrl.text.isEmpty ? 'Saisis le mot de passe à conserver.' : null;
-          });
-          if (title.isEmpty || passCtrl.text.isEmpty) return;
-          closeDialog(
-            ctx,
-            EntryDraft(
-              title: title,
-              folderId: folderId,
-              identifier: userCtrl.text.trim(),
-              password: passCtrl.text,
-              comment: commentCtrl.text.trim(),
-            ),
-          );
-        },
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SizedBox(height: 8),
-          const FormLabel('Nom de la fiche'),
-          TextField(
-            controller: titleCtrl,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: fieldDecoration('Ex. Assurance auto', accent: AppColors.password)
-                .copyWith(errorText: titleError),
-            onChanged: (_) {
-              if (titleError != null) setDialogState(() => titleError = null);
-            },
-          ),
-          const SizedBox(height: 16),
-          const FormLabel('Dossier'),
-          _FolderField(
-            path: folderPathOf(folderId.isEmpty ? null : folderId),
-            accent: AppColors.password,
-            onTap: () async {
-              final chosen = await chooseFolder();
-              if (chosen != null) setDialogState(() => folderId = chosen);
-            },
-          ),
-          const SizedBox(height: 16),
-          const FormLabel('Identifiant'),
-          TextField(
-            controller: userCtrl,
-            decoration: fieldDecoration('E-mail, pseudo, numéro...', accent: AppColors.password),
-          ),
-          const SizedBox(height: 16),
-          const FormLabel('Mot de passe ou code'),
-          TextField(
-            controller: passCtrl,
-            obscureText: !showPassword,
-            onChanged: (_) => setDialogState(() => passwordError = null),
-            decoration: fieldDecoration('Ce que tu veux garder', accent: AppColors.password).copyWith(
-              errorText: passwordError,
-              suffixIcon: IconButton(
-                tooltip: showPassword ? 'Masquer' : 'Afficher',
-                icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                onPressed: () => setDialogState(() => showPassword = !showPassword),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          PasswordStrengthBar(password: passCtrl.text),
-          const SizedBox(height: 16),
-          const FormLabel('Commentaire'),
-          TextField(
-            controller: commentCtrl,
-            maxLines: 3,
-            decoration: fieldDecoration('Une précision, une date...', accent: AppColors.password),
-          ),
-        ]),
-      ),
+    builder: (_) => _PasswordFormDialog(
+      existing: existing,
+      initialFolderId: initialFolderId,
+      folderPathOf: folderPathOf,
+      chooseFolder: chooseFolder,
     ),
-  ).whenComplete(() => disposeAfterFrame([titleCtrl, userCtrl, passCtrl, commentCtrl]));
+  );
+}
+
+class _PasswordFormDialog extends StatefulWidget {
+  const _PasswordFormDialog({
+    this.existing,
+    required this.initialFolderId,
+    required this.folderPathOf,
+    required this.chooseFolder,
+  });
+
+  final VaultEntry? existing;
+  final String initialFolderId;
+  final String Function(String? folderId) folderPathOf;
+  final Future<String?> Function() chooseFolder;
+
+  @override
+  State<_PasswordFormDialog> createState() => _PasswordFormDialogState();
+}
+
+class _PasswordFormDialogState extends State<_PasswordFormDialog> {
+  late String _folderId;
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _userCtrl;
+  late final TextEditingController _passCtrl;
+  late final TextEditingController _commentCtrl;
+  var _showPassword = false;
+  String? _titleError;
+  String? _passwordError;
+
+  @override
+  void initState() {
+    super.initState();
+    _folderId = widget.initialFolderId;
+    _titleCtrl = TextEditingController(text: widget.existing?.title ?? '');
+    _userCtrl = TextEditingController(text: widget.existing?.identifier ?? '');
+    _passCtrl = TextEditingController(text: widget.existing?.password ?? '');
+    _commentCtrl = TextEditingController(text: widget.existing?.comment ?? '');
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _userCtrl.dispose();
+    _passCtrl.dispose();
+    _commentCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _titleCtrl.text.trim();
+    // Chaque champ manquant est signalé à sa place, plutôt que de laisser
+    // le bouton sans effet.
+    setState(() {
+      _titleError = title.isEmpty ? 'Donne un nom à cette fiche.' : null;
+      _passwordError = _passCtrl.text.isEmpty ? 'Saisis le mot de passe à conserver.' : null;
+    });
+    if (title.isEmpty || _passCtrl.text.isEmpty) return;
+    closeDialog(
+      context,
+      EntryDraft(
+        title: title,
+        folderId: _folderId,
+        identifier: _userCtrl.text.trim(),
+        password: _passCtrl.text,
+        comment: _commentCtrl.text.trim(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VaultFormDialog(
+      icon: Icons.key_outlined,
+      accent: AppColors.password,
+      title: widget.existing == null ? 'Nouvelle fiche' : 'Modifier la fiche',
+      submitLabel: 'Enregistrer',
+      onSubmit: _submit,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        const FormLabel('Nom de la fiche'),
+        TextField(
+          controller: _titleCtrl,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: fieldDecoration('Ex. Assurance auto', accent: AppColors.password).copyWith(errorText: _titleError),
+          onChanged: (_) {
+            if (_titleError != null) setState(() => _titleError = null);
+          },
+        ),
+        const SizedBox(height: 16),
+        const FormLabel('Dossier'),
+        _FolderField(
+          path: widget.folderPathOf(_folderId.isEmpty ? null : _folderId),
+          accent: AppColors.password,
+          onTap: () async {
+            final chosen = await widget.chooseFolder();
+            if (chosen != null && mounted) setState(() => _folderId = chosen);
+          },
+        ),
+        const SizedBox(height: 16),
+        const FormLabel('Identifiant'),
+        TextField(
+          controller: _userCtrl,
+          decoration: fieldDecoration('E-mail, pseudo, numéro...', accent: AppColors.password),
+        ),
+        const SizedBox(height: 16),
+        const FormLabel('Mot de passe ou code'),
+        TextField(
+          controller: _passCtrl,
+          obscureText: !_showPassword,
+          onChanged: (_) => setState(() => _passwordError = null),
+          decoration: fieldDecoration('Ce que tu veux garder', accent: AppColors.password).copyWith(
+            errorText: _passwordError,
+            suffixIcon: IconButton(
+              tooltip: _showPassword ? 'Masquer' : 'Afficher',
+              icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+              onPressed: () => setState(() => _showPassword = !_showPassword),
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        PasswordStrengthBar(password: _passCtrl.text),
+        const SizedBox(height: 16),
+        const FormLabel('Commentaire'),
+        TextField(
+          controller: _commentCtrl,
+          maxLines: 3,
+          decoration: fieldDecoration('Une précision, une date...', accent: AppColors.password),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Formulaire d'une note (création et modification).
@@ -159,70 +206,115 @@ Future<EntryDraft?> showNoteForm(
   required String Function(String? folderId) folderPathOf,
   required Future<String?> Function() chooseFolder,
 }) {
-  var folderId = initialFolderId;
-  final titleCtrl = TextEditingController(text: existing?.title ?? '');
-  final contentCtrl = TextEditingController(text: existing?.identifier ?? '');
-  String? noteError;
-
   return showDialog<EntryDraft>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => VaultFormDialog(
-        icon: Icons.notes_outlined,
-        accent: AppColors.note,
-        title: existing == null ? 'Nouvelle note' : 'Modifier la note',
-        subtitle: existing == null ? 'Un texte libre, protégé dans le coffre' : null,
-        submitLabel: 'Enregistrer',
-        onSubmit: () {
-          final title = titleCtrl.text.trim();
-          final content = contentCtrl.text.trim();
-          if (title.isEmpty && content.isEmpty) {
-            setDialogState(() => noteError = 'Écris au moins un titre ou du contenu.');
-            return;
-          }
-          closeDialog(
-            ctx,
-            EntryDraft(
-              title: title.isEmpty ? 'Note sans titre' : title,
-              folderId: folderId,
-              identifier: contentCtrl.text,
-            ),
-          );
-        },
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const SizedBox(height: 8),
-          const FormLabel('Titre'),
-          TextField(
-            controller: titleCtrl,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: fieldDecoration('Titre de la note', accent: AppColors.note),
-          ),
-          const SizedBox(height: 16),
-          const FormLabel('Dossier'),
-          _FolderField(
-            path: folderPathOf(folderId.isEmpty ? null : folderId),
-            accent: AppColors.note,
-            onTap: () async {
-              final chosen = await chooseFolder();
-              if (chosen != null) setDialogState(() => folderId = chosen);
-            },
-          ),
-          const SizedBox(height: 16),
-          const FormLabel('Contenu'),
-          TextField(
-            controller: contentCtrl,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: fieldDecoration('Écris ce que tu veux garder...', accent: AppColors.note)
-                .copyWith(errorText: noteError),
-            onChanged: (_) {
-              if (noteError != null) setDialogState(() => noteError = null);
-            },
-          ),
-        ]),
-      ),
+    builder: (_) => _NoteFormDialog(
+      existing: existing,
+      initialFolderId: initialFolderId,
+      folderPathOf: folderPathOf,
+      chooseFolder: chooseFolder,
     ),
-  ).whenComplete(() => disposeAfterFrame([titleCtrl, contentCtrl]));
+  );
+}
+
+class _NoteFormDialog extends StatefulWidget {
+  const _NoteFormDialog({
+    this.existing,
+    required this.initialFolderId,
+    required this.folderPathOf,
+    required this.chooseFolder,
+  });
+
+  final VaultEntry? existing;
+  final String initialFolderId;
+  final String Function(String? folderId) folderPathOf;
+  final Future<String?> Function() chooseFolder;
+
+  @override
+  State<_NoteFormDialog> createState() => _NoteFormDialogState();
+}
+
+class _NoteFormDialogState extends State<_NoteFormDialog> {
+  late String _folderId;
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _contentCtrl;
+  String? _noteError;
+
+  @override
+  void initState() {
+    super.initState();
+    _folderId = widget.initialFolderId;
+    _titleCtrl = TextEditingController(text: widget.existing?.title ?? '');
+    _contentCtrl = TextEditingController(text: widget.existing?.identifier ?? '');
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _contentCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _titleCtrl.text.trim();
+    final content = _contentCtrl.text.trim();
+    if (title.isEmpty && content.isEmpty) {
+      setState(() => _noteError = 'Écris au moins un titre ou du contenu.');
+      return;
+    }
+    closeDialog(
+      context,
+      EntryDraft(
+        title: title.isEmpty ? 'Note sans titre' : title,
+        folderId: _folderId,
+        identifier: _contentCtrl.text,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return VaultFormDialog(
+      icon: Icons.notes_outlined,
+      accent: AppColors.note,
+      title: widget.existing == null ? 'Nouvelle note' : 'Modifier la note',
+      subtitle: widget.existing == null ? 'Un texte libre, protégé dans le coffre' : null,
+      submitLabel: 'Enregistrer',
+      onSubmit: _submit,
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const SizedBox(height: 8),
+        const FormLabel('Titre'),
+        TextField(
+          controller: _titleCtrl,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: fieldDecoration('Titre de la note', accent: AppColors.note),
+        ),
+        const SizedBox(height: 16),
+        const FormLabel('Dossier'),
+        _FolderField(
+          path: widget.folderPathOf(_folderId.isEmpty ? null : _folderId),
+          accent: AppColors.note,
+          onTap: () async {
+            final chosen = await widget.chooseFolder();
+            if (chosen != null && mounted) setState(() => _folderId = chosen);
+          },
+        ),
+        const SizedBox(height: 16),
+        const FormLabel('Contenu'),
+        TextField(
+          controller: _contentCtrl,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: fieldDecoration('Écris ce que tu veux garder...', accent: AppColors.note).copyWith(
+            errorText: _noteError,
+          ),
+          onChanged: (_) {
+            if (_noteError != null) setState(() => _noteError = null);
+          },
+        ),
+      ]),
+    );
+  }
 }
 
 /// Choix d'un dossier de destination. Renvoie une chaîne vide pour la racine.

@@ -102,48 +102,71 @@ Future<AddChoice?> showFolderNextStep(BuildContext context) {
 
 /// Saisie ou modification du nom d'un dossier.
 Future<String?> askFolderName(BuildContext context, {String? initialValue}) {
-  final controller = TextEditingController(text: initialValue ?? '');
-  final isNew = initialValue == null;
-  String? error;
-
   return showDialog<String>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) {
-        void submit() {
-          final title = controller.text.trim();
-          if (title.isEmpty) {
-            setDialogState(() => error = 'Donne un nom à ce dossier.');
-            return;
-          }
-          closeDialog(ctx, title);
-        }
+    builder: (_) => _FolderNameDialog(initialValue: initialValue),
+  );
+}
 
-        return VaultFormDialog(
-          icon: Icons.create_new_folder_outlined,
-          accent: AppColors.folder,
-          title: isNew ? 'Nouveau dossier' : 'Modifier le dossier',
-          subtitle: isNew ? 'Pour ranger tes comptes et tes notes' : null,
-          submitLabel: isNew ? 'Créer' : 'Enregistrer',
-          onSubmit: submit,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: TextField(
-              controller: controller,
-              autofocus: true,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: fieldDecoration('Ex. Banque ou Famille', accent: AppColors.folder)
-                  .copyWith(errorText: error),
-              onChanged: (_) {
-                if (error != null) setDialogState(() => error = null);
-              },
-              onSubmitted: (_) => submit(),
-            ),
-          ),
-        );
-      },
-    ),
-  ).whenComplete(() => disposeAfterFrame([controller]));
+class _FolderNameDialog extends StatefulWidget {
+  const _FolderNameDialog({this.initialValue});
+
+  final String? initialValue;
+
+  @override
+  State<_FolderNameDialog> createState() => _FolderNameDialogState();
+}
+
+class _FolderNameDialogState extends State<_FolderNameDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue ?? '');
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _controller.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'Donne un nom à ce dossier.');
+      return;
+    }
+    closeDialog(context, title);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = widget.initialValue == null;
+    return VaultFormDialog(
+      icon: Icons.create_new_folder_outlined,
+      accent: AppColors.folder,
+      title: isNew ? 'Nouveau dossier' : 'Modifier le dossier',
+      subtitle: isNew ? 'Pour ranger tes comptes et tes notes' : null,
+      submitLabel: isNew ? 'Créer' : 'Enregistrer',
+      onSubmit: _submit,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: TextField(
+          controller: _controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: fieldDecoration('Ex. Banque ou Famille', accent: AppColors.folder).copyWith(errorText: _error),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          onSubmitted: (_) => _submit(),
+        ),
+      ),
+    );
+  }
 }
 
 class _SheetOption extends StatelessWidget {
